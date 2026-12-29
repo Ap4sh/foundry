@@ -1,5 +1,5 @@
 use crate::{
-    cmd::{rpc_provider, tip20::send_tip20_transaction},
+    cmd::{resolve, rpc_provider, rpc_provider_and_addresses, tip20::send_tip20_transaction},
     tempo::print_payload,
     tx::{SendTxOpts, TxParams},
 };
@@ -142,8 +142,7 @@ async fn create(
     send_tx: SendTxOpts,
     tx: TxParams,
 ) -> Result<()> {
-    let provider = rpc_provider(&send_tx.eth.rpc)?;
-    let admin = admin.resolve(&provider).await?;
+    let (provider, [admin]) = rpc_provider_and_addresses(&send_tx.eth.rpc, [admin]).await?;
 
     let mut members = Vec::with_capacity(accounts.len());
     for account in accounts {
@@ -173,8 +172,7 @@ async fn create(
 
 async fn modify(kind: PolicyKind, args: MembershipArgs) -> Result<()> {
     let MembershipArgs { action, policy_id, account, send_tx, tx } = args;
-    let provider = rpc_provider(&send_tx.eth.rpc)?;
-    let account = account.resolve(&provider).await?;
+    let [account] = resolve(&send_tx.eth.rpc, [account]).await?;
     warn_if_virtual(account)?;
 
     let flag = matches!(action, MembershipAction::Add);
@@ -237,8 +235,7 @@ async fn check(
     role: Option<PolicyRole>,
     rpc: RpcOpts,
 ) -> Result<()> {
-    let provider = rpc_provider(&rpc)?;
-    let address = address.resolve(&provider).await?;
+    let (provider, [address]) = rpc_provider_and_addresses(&rpc, [address]).await?;
     let registry = ITIP403Registry::new(TIP403_REGISTRY_ADDRESS, provider);
     let (role_label, authorized) = match role {
         None => ("transfer", registry.isAuthorized(policy_id, address).call().await?),
